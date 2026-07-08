@@ -1,0 +1,45 @@
+[settings]
+
+[settings.ruby]
+compile = false
+
+# GitHub API auth via git credential helpers (60/hr anon -> 5,000/hr).
+# gh auth login stores the token in macOS Keychain, not hosts.yml, so mise's
+# default gh-CLI fallback can't read it. use_git_credentials pulls it via
+# `git credential fill` instead.
+[settings.github]
+use_git_credentials = true
+
+[tools]
+act = "latest"
+duckdb = "1.5.3"
+node = "lts"
+"npm:@mermaid-js/mermaid-cli" = "latest"
+pnpm = "11.7.0"
+python = "latest"
+ruby = "latest"
+rust = "latest"
+stylua = "latest"
+supabase = "latest"
+terraform = "latest"
+tree-sitter = "latest"
+actionlint = "latest"
+ast-grep = "latest"
+bat = "latest"
+bottom = "latest"
+fd = "latest"
+fzf = "latest"
+gh = "latest"
+jq = "latest"
+ripgrep = "latest"
+yq = "latest"
+direnv = "latest"
+difftastic = "latest"
+ghq = "latest"
+git-lfs = "latest"
+gitleaks = "latest"
+glow = "latest"
+lazygit = "latest"
+shfmt = "latest"
+tflint = "latest"
+zoxide = "latest"
