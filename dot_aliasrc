@@ -140,6 +140,19 @@ alias mto='mutagen-switch switch'  # [M]utagen point [TO] directory
 alias mrs='mutagen-switch restore' # [M]utagen [R]e[S]tore
 alias mst='mutagen-switch status'  # [M]utagen [ST]atus
 
+# nota/* repos are mirrored to indigo and built there — node_modules and the
+# Docker images only exist VPS-side. Redirect make so a reflex `make run` in one
+# of those checkouts doesn't quietly build against a toolchain this Mac lacks.
+# `command make` bypasses this; host-only targets live in .dev/remote-make.conf.
+make() {
+  if [[ "$PWD/" == "$HOME"/Developer/github.com/nota/*/ || "$PWD/" == "$HOME"/Developer/github.com/nota/*/*  ]] \
+    && (( $+commands[rmake] )); then
+    rmake "$@"
+  else
+    command make "$@"
+  fi
+}
+
 # git
 alias gm="git merge"
 alias gss="git status --short"
@@ -241,6 +254,21 @@ function wt() {
   else
     # new branch from base
     git worktree add "$wt_dir/$folder" -b "$branch" "$base"
+  fi
+}
+
+# ----------------------------
+# github packages auth
+# ----------------------------
+# npm expands ${NODE_AUTH_TOKEN} in a project .npmrc from the PROCESS ENV, never
+# from .env — and a project .npmrc overrides the same key in ~/.npmrc. So repos
+# like nota/helpfeel 401 on @nota/* unless the var is exported. Inject only that
+# one key, only for npm, so the rest of .env never enters the shell.
+npm() {
+  if [[ -f .env ]] && grep -q '^NODE_AUTH_TOKEN=' .env; then
+    NODE_AUTH_TOKEN="$(awk '/^NODE_AUTH_TOKEN=/{sub(/^NODE_AUTH_TOKEN=/,""); gsub(/["\r]/,""); print; exit}' .env)" command npm "$@"
+  else
+    command npm "$@"
   fi
 }
 
