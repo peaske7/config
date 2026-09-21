@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+#
+# Launch Claude Code against the right account for the current directory.
+#
+# One account = one CLAUDE_CONFIG_DIR. That directory holds the whole of Claude
+# Code's state — credentials, .claude.json, MCP servers, projects, history — so
+# pointing it elsewhere gives a second, fully isolated account on this machine.
+# nota/* work bills to the Helpfeel team plan; everything else stays personal.
+#
+# This lives in a real script, not only in the ~/.aliasrc `claude` function, so
+# that non-interactive launchers route correctly too: tmux `split-window` and
+# workmux panes run their command through a shell that never sources ~/.zshrc,
+# and would otherwise silently fall back to the personal account.
+
+set -uo pipefail
+
+personal="$HOME/.claude"
+helpfeel="$HOME/.claude-helpfeel"
+
+dir="$personal"
+case "$PWD/" in
+  "$HOME/Developer/github.com/nota/"*)
+    dir="$helpfeel"
+    ;;
+  *)
+    # A nota repo cloned outside the usual tree, or a worktree parked elsewhere.
+    remote="$(git config --get remote.origin.url 2>/dev/null)"
+    case "$remote" in
+      *[:/]nota/*) dir="$helpfeel" ;;
+    esac
+    ;;
+esac
+
+export CLAUDE_CONFIG_DIR="$dir"
+exec claude "$@"

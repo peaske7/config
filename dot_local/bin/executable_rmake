@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+#
+# Run `make` inside the VPS checkout instead of on this Mac, for nota/* repos
+# that are mirrored to indigo by Mutagen.
+#
+# Usage:
+#   rmake <target> [VAR=val ...]   Flush the sync, then run make on the VPS
+#   rmake --check <target>         Exit 0 if <target> is configured to stay local
+#   rmake --where                  Print the remote path this repo maps to
+#
+# Targets listed in <repo>/.dev/remote-make.conf run locally instead — those are
+# the ones that need git, host-native binaries, or an editor-side feedback loop.
+#
+# Escape hatch: `command make ...` always runs locally, unwrapped.
+
+set -euo pipefail
+
+SSH_HOST="indigo-raw"
+REMOTE_ROOT="/home/jay/ghq/github.com"
+LOCAL_ROOT="${HOME}/Developer/github.com"
+ALLOWED_OWNER="nota"
+
+die() {
+  echo "rmake: $*" >&2
+  exit 1
+}
+
+# Walk up from $PWD to the repo root, then require it to sit at
+# ~/Developer/github.com/<owner>/<repo> so the VPS path can be derived.
+resolve_repo() {
+  local dir
+  dir="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+  case "$dir" in
+  "$LOCAL_ROOT"/*) ;;
+  *) die "not under $LOCAL_ROOT — no VPS mapping for $dir" ;;
+  esac
+
+  local rel="${dir#"$LOCAL_ROOT"/}"
+  local owner="${rel%%/*}"
+  local repo="${rel#*/}"
+  repo="${repo%%/*}"
+
+  [[ "$owner" == "$ALLOWED_OWNER" ]] ||
+    die "only $ALLOWED_OWNER/* repos are mirrored to $SSH_HOST (got $owner/$repo)"
+  [[ -n "$repo" ]] || die "could not determine repo name from $dir"
+
+  REPO_LOCAL="$LOCAL_ROOT/$owner/$repo"
+  REPO_REMOTE="$REMOTE_ROOT/$owner/$repo"
+}
+
+# Local-only targets, one glob per line; blank lines and #-comments ignored.
+# Missing config means "everything runs on the VPS".
+is_local_target() {
+  local target="$1" conf="$REPO_LOCAL/.dev/remote-make.conf" pattern
+  [[ -r "$conf" ]] || return 1
+  while IFS= read -r pattern; do
+    pattern="${pattern%%#*}"
+    pattern="${pattern// /}"
+    [[ -z "$pattern" ]] && continue
+    # shellcheck disable=SC2053  # intentional glob match
+    [[ "$target" == $pattern ]] && return 0
+  done <"$conf"
+  return 1
+}
+
+# Bare `make` runs .DEFAULT_GOAL, which is NOT always the first target in the
+# file — helpfeel pins it to `all`. Ask make itself rather than guessing; -q
+# stops it executing any recipe.
+# `make -q` exits non-zero whenever a target is out of date, which is the normal
+# case — so shield the pipeline from set -e/pipefail and judge it by its output.
+default_goal() {
+  local out
+  set +e
+  out="$(command make -C "$REPO_LOCAL" -qp 2>/dev/null |
+    sed -n 's/^\.DEFAULT_GOAL := *//p' | head -1)"
+  set -e
+  printf '%s' "$out"
+}
+
+# The session name isn't fixed, so find whichever one has this repo as its alpha.
+find_session() {
+  mutagen sync list 2>/dev/null | awk -v want="$REPO_LOCAL" '
+    /^Name: /   { name = $2; side = "" }
+    /^Alpha:/   { side = "alpha"; next }
+    /^Beta:/    { side = "beta";  next }
+    side == "alpha" && /URL:/ {
+      url = $2
+      if (url == want) { print name; exit }
+      side = ""
+    }
+  '
+}
+
+# Stale code on the VPS is worse than a slow build — always settle the mirror
+# before handing the build off.
+flush_sync() {
+  local session
+  session="$(find_session)"
+  if [[ -z "$session" ]]; then
+    echo "rmake: warning — no Mutagen session mirrors $REPO_LOCAL; the VPS may be stale" >&2
+    return 0
+  fi
+  echo "rmake: flushing '$session'…" >&2
+  mutagen sync flush "$session" >/dev/null
+}
+
+resolve_repo
+
+case "${1:-}" in
+--check)
+  check_target="${2:-$(default_goal)}"
+  # Unresolvable target => remote. Remote is the rule; local is the exception.
+  [[ -n "$check_target" ]] || exit 1
+  is_local_target "$check_target"
+  exit $?
+  ;;
+--default-goal)
+  default_goal
+  exit 0
+  ;;
+--where)
+  echo "$SSH_HOST:$REPO_REMOTE"
+  exit 0
+  ;;
+-h | --help)
+  sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+  ;;
+esac
+
+# Pick the first real target, skipping flags and VAR=value overrides, so
+# `rmake -n format` still classifies as `format`. No target = the default goal.
+target=""
+for arg in "$@"; do
+  case "$arg" in
+  -* | *=*) continue ;;
+  *'>'* | *'<'*) break ;; # redirection: what follows is a file, not a target
+  *)
+    target="$arg"
+    break
+    ;;
+  esac
+done
+# No explicit target: resolve .DEFAULT_GOAL. If that can't be determined, fall
+# through to remote — running a build on the wrong host beats a needless ssh hop.
+[[ -n "$target" ]] || target="$(default_goal)"
+
+if [[ -n "$target" ]] && is_local_target "$target"; then
+  echo "rmake: '$target' is configured to run locally" >&2
+  exec command make "$@"
+fi
+
+flush_sync
+
+# Quote each argument so FILE=... / ARGS=... survive the remote shell intact.
+remote_cmd="cd $(printf '%q' "$REPO_REMOTE") && make"
+for arg in "$@"; do
+  remote_cmd+=" $(printf '%q' "$arg")"
+done
+
+echo "rmake: $SSH_HOST → make $*" >&2
+
+# Interactive targets (run, docker-bash) need a TTY; asking for one without a
+# terminal on this side just prints a warning, so only request it when real.
+ssh_flags=()
+[[ -t 0 && -t 1 ]] && ssh_flags+=(-t)
+
+exec ssh "${ssh_flags[@]}" "$SSH_HOST" "$remote_cmd"

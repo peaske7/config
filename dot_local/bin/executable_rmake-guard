@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+#
+# Claude Code PreToolUse/Bash hook: refuse `make` in a VPS-mirrored nota/* repo
+# unless the target is one the repo pins to the host. Reads the hook payload on
+# stdin, prints a deny decision on stdout, stays silent to allow.
+#
+# Escape hatch: `command make ...` is always allowed through.
+
+set -uo pipefail
+
+allow() { exit 0; }
+
+# Hooks may run with a bare PATH; find rmake next to this script.
+RMAKE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/rmake"
+[[ -x "$RMAKE" ]] || RMAKE="rmake"
+
+payload="$(cat)"
+cmd="$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null)"
+[[ -n "$cmd" ]] || allow
+
+# Explicit opt-out — `command make` means the caller really wants local make.
+[[ "$cmd" == *"command make"* ]] && allow
+
+# Drop heredoc bodies before scanning. Writing a script that *contains* `make`
+# (cat > x <<'EOF' … make build … EOF) is not running make, and blocking that
+# makes the hook fight anyone authoring build scripts. The introducing line is
+# kept, since it can carry a real command.
+strip_heredoc_bodies() {
+  local line term="" trimmed out=""
+  while IFS= read -r line; do
+    if [[ -n "$term" ]]; then
+      trimmed="${line#"${line%%[![:space:]]*}"}"
+      [[ "$trimmed" == "$term" ]] && term=""
+      continue
+    fi
+    if [[ "$line" =~ \<\<-?[[:space:]]*[\'\"]?([A-Za-z_][A-Za-z0-9_]*)[\'\"]? ]]; then
+      term="${BASH_REMATCH[1]}"
+    fi
+    out+="$line"$'\n'
+  done <<<"$1"
+  printf '%s' "$out"
+}
+
+cmd="$(strip_heredoc_bodies "$cmd")"
+[[ -n "${cmd//[[:space:]]/}" ]] || allow
+
+# Split into shell segments so `cd x && make y` is read as two commands, and a
+# `make` appearing as an argument (rmake, echo "make foo") is never mistaken
+# for an invocation. ; & | and newline all terminate a command; && and || just
+# yield an extra empty segment.
+blocked=""
+while IFS= read -r seg; do
+  # Strip leading whitespace and any VAR=value environment prefixes.
+  seg="${seg#"${seg%%[![:space:]]*}"}"
+  while [[ "$seg" =~ ^[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+(.*)$ ]]; do
+    seg="${BASH_REMATCH[1]}"
+  done
+
+  [[ "$seg" == make || "$seg" == make[[:space:]]* ]] || continue
+
+  # First argument that is neither a flag nor a VAR=value override.
+  target=""
+  for word in ${seg#make}; do
+    case "$word" in
+    -* | *=*) continue ;;
+    *'>'* | *'<'*) break ;; # redirection: what follows is a file, not a target
+    *)
+      target="$word"
+      break
+      ;;
+    esac
+  done
+
+  if [[ -z "$target" ]]; then
+    # `make --version` / `-h` only print and exit — never a build.
+    case " ${seg#make} " in
+    *" --version "* | *" --help "* | *" -v "* | *" -h "*) continue ;;
+    esac
+    # Otherwise bare `make` runs .DEFAULT_GOAL, which rmake resolves from the
+    # Makefile (helpfeel pins it to `all`, not the first target).
+    target="$("$RMAKE" --default-goal 2>/dev/null)"
+    target="${target:-the default goal}"
+  fi
+
+  "$RMAKE" --check "$target" >/dev/null 2>&1 && continue
+  blocked="$target"
+  break
+done < <(printf '%s\n' "$cmd" | tr ';&|\n' '\n\n\n\n')
+
+[[ -n "$blocked" ]] || allow
+
+remote="$("$RMAKE" --where 2>/dev/null)" || allow
+[[ -n "$remote" ]] || allow
+
+jq -nc --arg t "$blocked" --arg r "$remote" '{
+  hookSpecificOutput: {
+    hookEventName: "PreToolUse",
+    permissionDecision: "deny",
+    permissionDecisionReason:
+      ("`make \($t)` builds Docker images and node_modules — it must run on the VPS (\($r)), not this Mac. "
+       + "Run `rmake \($t)` instead; it flushes the Mutagen sync first, then runs make over ssh. "
+       + "Host-only targets are listed in .dev/remote-make.conf.")
+  }
+}'
+exit 0

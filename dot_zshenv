@@ -1,0 +1,9 @@
+# Machine-wide caps on test/build parallelism. Read by every zsh (incl.
+# non-interactive agents), so they apply to all lymo worktrees at once.
+#
+# Vitest reads VITEST_MAX_WORKERS natively and it overrides config; its
+# default is one worker per core (10 here), so `turbo run test` fanning out
+# over ~10 packages spawned ~100 node forks on 16 GB and swapped 22 GB.
+# Turbo reads TURBO_CONCURRENCY (default 10 tasks; CLI --concurrency wins).
+export VITEST_MAX_WORKERS=3
+export TURBO_CONCURRENCY=3

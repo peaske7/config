@@ -25,7 +25,7 @@ return {
 
       -- Snacks picker integration
       picker = {
-        name = "snacks.pick",
+        name = "snacks.picker",
         note_mappings = {
           new = "<C-x>",
           insert_link = "<C-l>",
@@ -36,12 +36,9 @@ return {
         },
       },
 
-      -- Completion via blink.cmp (already configured in init.lua)
+      -- Completion via obsidian-ls in-process LSP (blink.cmp default sources include "lsp").
       -- min_chars = 3 avoids triggering vault-wide ripgrep on every keystroke.
-      -- (Was needed for iCloud Drive latency; local SSD is faster but still a good default.)
       completion = {
-        nvim_cmp = false,
-        blink = true,
         min_chars = 3,
       },
 

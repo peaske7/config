@@ -101,8 +101,10 @@ function gc() {
 }
 
 # nvim + claude side by side
+# claude-auto, not claude: tmux runs this through a non-interactive shell that
+# never sources ~/.aliasrc, so the account-routing function isn't defined here.
 function dev() {
-	tmux split-window -h -l 40% "claude"
+	tmux split-window -h -l 40% "$HOME/.local/bin/claude-auto"
 	nvim .
 }
 
@@ -270,6 +272,21 @@ npm() {
   else
     command npm "$@"
   fi
+}
+
+# ----------------------------
+# claude code: one account per config dir
+# ----------------------------
+# Claude Code keeps its entire state under $CLAUDE_CONFIG_DIR — credentials,
+# .claude.json, MCP servers, history, projects. Pointing it somewhere else is
+# a second, fully isolated account on the same machine.
+# nota/* work bills to the Helpfeel team plan; everything else stays personal.
+# ~/.claude-helpfeel symlinks CLAUDE.md/skills/agents/hooks/plugins back to
+# ~/.claude, so only credentials, settings and history are really separate.
+# The routing itself lives in ~/.local/bin/claude-auto so that tmux and workmux
+# panes — which never source this file — pick the same account.
+claude() {
+  "$HOME/.local/bin/claude-auto" "$@"
 }
 
 # ----------------------------

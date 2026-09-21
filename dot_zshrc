@@ -127,18 +127,28 @@ zinit light fdellwing/zsh-bat
 zinit ice wait lucid
 zinit light MichaelAquilina/zsh-you-should-use
 
-# mcfly
-zinit ice lucid wait"0a" from"gh-r" as"program" atload'eval "$(mcfly init zsh)"'
-zinit light cantino/mcfly
-MCFLY_KEY_SCHEME=vim
-MCFLY_DISABLE_MENU=TRUE
-
 # zsh-vi-mode: synchronous (no wait) for immediate keybindings
 ZVM_LAZY_KEYBINDINGS=false
 ZVM_CURSOR_STYLE_ENABLED=false
 ZVM_VI_INSERT_ESCAPE_BINDKEY=jk
 zinit ice depth"1" lucid
 zinit light jeffreytse/zsh-vi-mode
+
+# mcfly — zsh-vi-mode initializes at the first prompt, after this file runs.
+# Restore Ctrl-R once its keymaps are ready. Homebrew is not always on PATH in
+# non-login shells, so fall back to its Apple Silicon install location.
+export MCFLY_KEY_SCHEME=vim
+export MCFLY_DISABLE_MENU=TRUE
+mcfly_command="${commands[mcfly]:-/opt/homebrew/bin/mcfly}"
+if [[ -x "$mcfly_command" ]]; then
+  export MCFLY_PATH="$mcfly_command"
+  eval "$("$MCFLY_PATH" init zsh)"
+  function zvm_after_init() {
+    bindkey -M viins '^R' mcfly-history-widget
+    bindkey -M emacs '^R' mcfly-history-widget
+  }
+fi
+unset mcfly_command
 
 # starship
 zinit ice as"command" from"gh-r" \
@@ -294,8 +304,8 @@ export PATH="$PROTO_HOME/shims:$PROTO_HOME/bin:$PATH"
 # pnpm
 export PNPM_HOME="$HOME/Library/pnpm"
 case ":$PATH:" in
-*":$PNPM_HOME:"*) ;;
-*) export PATH="$PNPM_HOME:$PATH" ;;
+  *":$PNPM_HOME/bin:"*) ;;
+  *) export PATH="$PNPM_HOME/bin:$PATH" ;;
 esac
 # pnpm end
 
@@ -340,6 +350,8 @@ export PATH="$HOME/.local/share/mise/shims:$PATH"
 
 if [[ "$OSTYPE" == darwin* ]]; then
   tmux-git-autofetch() {
+    # $TMUX is "socket,pid,session"; skip if this shell isn't attached to a live server.
+    [[ -n "$TMUX" && -S "${TMUX%%,*}" ]] || return 0
     (/Users/jay/.tmux/plugins/tmux-git-autofetch/git-autofetch.tmux --current &)
   }
   add-zsh-hook chpwd tmux-git-autofetch
@@ -374,5 +386,8 @@ fpath=("/Users/jay/.zsh/completions" $fpath)
 # Composio CLI
 export COMPOSIO_INSTALL_DIR="/Users/jay/.composio"
 export PATH="$COMPOSIO_INSTALL_DIR:$PATH"
+
+# Entire CLI shell completion
+autoload -Uz compinit && compinit && source <(entire completion zsh)
 
 # zprof

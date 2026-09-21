@@ -1,0 +1,9 @@
+#!/bin/sh
+# Inject only the statusLine key; leave permissions, hooks, etc. untouched.
+statusline='{"type":"command","command":"~/.claude/statusline-command.sh"}'
+content=$(cat)
+if [ -z "$content" ]; then
+  jq -n --argjson statusLine "$statusline" '{statusLine: $statusLine}'
+else
+  printf '%s' "$content" | jq --argjson statusLine "$statusline" '.statusLine = $statusLine'
+fi
