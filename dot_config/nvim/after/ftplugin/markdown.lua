@@ -146,11 +146,21 @@ local function set_mark_tag_highlight()
   })
 end
 
-local function render_mark_highlights()
-  local buf = vim.api.nvim_get_current_buf()
-  vim.api.nvim_buf_clear_namespace(buf, mark_namespace, 0, -1)
+-- Viewport-scoped and debounced. This used to clear and rescan the entire
+-- buffer on every TextChangedI -- O(lines) per keystroke, which drags badly
+-- once a note gets long.
+local RENDER_DEBOUNCE_MS = 60
+local RENDER_MARGIN = 50
 
-  for row, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+local function render_range(buf, first, last)
+  first = math.max(first, 1)
+  last = math.min(last, vim.api.nvim_buf_line_count(buf))
+  if last < first then return end
+
+  vim.api.nvim_buf_clear_namespace(buf, mark_namespace, first - 1, last)
+
+  for offset, line in ipairs(vim.api.nvim_buf_get_lines(buf, first - 1, last, false)) do
+    local row_index = first - 2 + offset
     local search_start = 1
 
     while true do
@@ -160,7 +170,6 @@ local function render_mark_highlights()
       local close_start, close_end = line:find("</mark>", open_end + 1, true)
       if not close_start then break end
 
-      local row_index = row - 1
       local open_start_col = open_start - 1
       local content_start_col = open_end
       local content_end_col = close_start - 1
@@ -187,14 +196,60 @@ local function render_mark_highlights()
   end
 end
 
+local function render_mark_highlights()
+  render_range(
+    vim.api.nvim_get_current_buf(),
+    vim.fn.line("w0") - RENDER_MARGIN,
+    vim.fn.line("w$") + RENDER_MARGIN
+  )
+end
+
 set_mark_tag_highlight()
 
-local group = vim.api.nvim_create_augroup("ObsidianMarkdownHighlights" .. vim.api.nvim_get_current_buf(), { clear = true })
-vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "TextChangedP", "BufEnter", "InsertLeave" }, {
-  buffer = 0,
+local buf = vim.api.nvim_get_current_buf()
+local group = vim.api.nvim_create_augroup("ObsidianMarkdownHighlights" .. buf, { clear = true })
+local render_timer
+
+local function schedule_render()
+  if render_timer then
+    render_timer:stop()
+  else
+    render_timer = vim.uv.new_timer()
+  end
+
+  render_timer:start(RENDER_DEBOUNCE_MS, 0, vim.schedule_wrap(function()
+    if vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_get_current_buf() == buf then
+      render_mark_highlights()
+    end
+  end))
+end
+
+vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "TextChangedP", "InsertLeave" }, {
+  buffer = buf,
+  group = group,
+  callback = schedule_render,
+})
+
+-- Entering or scrolling the window reveals lines the viewport pass skipped,
+-- and neither needs debouncing since no edit is in flight.
+vim.api.nvim_create_autocmd({ "BufEnter", "WinScrolled" }, {
+  buffer = buf,
   group = group,
   callback = render_mark_highlights,
 })
+
+vim.api.nvim_create_autocmd("BufWipeout", {
+  buffer = buf,
+  group = group,
+  callback = function()
+    if render_timer then
+      render_timer:stop()
+      render_timer:close()
+      render_timer = nil
+    end
+  end,
+})
+
 render_mark_highlights()
 
 vim.keymap.set("n", "<leader>oh", function()

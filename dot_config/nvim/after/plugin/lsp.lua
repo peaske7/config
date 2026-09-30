@@ -16,43 +16,12 @@ vim.api.nvim_create_autocmd('LspAttach', {
 -- Note: The default vim.lsp.config['*'] already includes foldingRange capabilities
 -- so no override is needed here.
 
--- Mason: install LSP servers
+-- Mason installs the servers; mason-lspconfig v2 then vim.lsp.enable()s each
+-- one (automatic_enable, on by default). Per-server config lives in lsp/*.lua,
+-- merged over nvim-lspconfig's bundled defaults -- NOT here: the `handlers`
+-- table this used to pass was a v1 API that v2 silently ignores.
 require('mason').setup()
-require('mason-lspconfig').setup({
-  handlers = {
-    -- default handler for all servers
-    function(server_name)
-      require('lspconfig')[server_name].setup({})
-    end,
-    -- lua_ls: add neovim runtime paths
-    lua_ls = function()
-      require('lspconfig').lua_ls.setup({
-        settings = {
-          Lua = {
-            runtime = { version = 'LuaJIT' },
-            workspace = {
-              checkThirdParty = false,
-              library = { vim.env.VIMRUNTIME },
-            },
-          },
-        },
-      })
-    end,
-    -- svelte: notify on ts/js file changes
-    svelte = function()
-      require('lspconfig').svelte.setup({
-        on_attach = function(client)
-          vim.api.nvim_create_autocmd("BufWritePost", {
-            pattern = { "*.js", "*.ts" },
-            callback = function(ctx)
-              client.notify("$/onDidChangeTsOrJsFile", { uri = ctx.match })
-            end,
-          })
-        end,
-      })
-    end,
-  }
-})
+require('mason-lspconfig').setup({})
 
 vim.diagnostic.config({
   virtual_text = true,

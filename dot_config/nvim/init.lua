@@ -73,7 +73,12 @@ vim.keymap.set("n", "<C-u>", "<C-u>zz", { desc = "half-page up (centered)" })
 vim.keymap.set("n", "n", "nzzzv", { desc = "next search (centered)" })
 vim.keymap.set("n", "N", "Nzzzv", { desc = "prev search (centered)" })
 
--- ufo folding
+-- Folding: treesitter foldexpr is native since 0.11, which is all nvim-ufo
+-- was providing here (its provider_selector asked for treesitter/indent, not
+-- LSP). Empty foldtext keeps the folded line syntax-highlighted (0.10+).
+vim.o.foldmethod = 'expr'
+vim.o.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+vim.o.foldtext = ''
 vim.o.foldcolumn = '0'
 vim.o.foldlevel = 99
 vim.o.foldlevelstart = 99
@@ -602,28 +607,6 @@ require('lazy').setup({
     end
   },
 
-  {
-    -- I don't usually use it, but it's super helpful when I do
-    "kevinhwang91/nvim-ufo",
-    dependencies = {
-      "kevinhwang91/promise-async",
-      "anuvyklack/keymap-amend.nvim",
-      {
-        "anuvyklack/fold-preview.nvim",
-        config = true
-      },
-    },
-    config = function()
-      require('ufo').setup({
-        provider_selector = function(bufnr, filetype, buftype)
-          return { 'treesitter', 'indent' }
-        end
-      })
-
-      vim.keymap.set('n', 'zR', require('ufo').openAllFolds, { desc = "open all folds" })
-      vim.keymap.set('n', 'zM', require('ufo').closeAllFolds, { desc = "close all folds" })
-    end
-  },
 
   {
     'lewis6991/gitsigns.nvim',

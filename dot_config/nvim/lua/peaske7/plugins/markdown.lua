@@ -20,6 +20,11 @@ if vim.fn.isdirectory(readit_dir) == 1 then
     dir = readit_dir,
     name = "readit",
     ft = { "markdown" },
+    cmd = { "Readit", "ReaditStop", "ReaditStatus", "ReaditReload", "ReaditList" },
+    -- opts (not the plugin's own scheduled bootstrap) so setup() runs
+    -- synchronously at load: cmd-lazy-loading re-dispatches the command
+    -- immediately after loading, before a deferred setup would have run.
+    opts = {},
   })
 end
 
