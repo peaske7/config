@@ -21,6 +21,11 @@ unalias zi 2>/dev/null || true
 # ----------------------------
 # standard
 # ----------------------------
+# Tie PATH to the `path` array and keep it unique. Makes re-sourcing this file
+# idempotent: every `export PATH="X:$PATH"` below collapses duplicates instead
+# of growing PATH. Must run before any PATH manipulation.
+typeset -U path PATH
+
 export ZSHRC=~/.zshrc
 export HISTFILE=~/.zsh_history
 export HISTSIZE=10000000
@@ -135,11 +140,16 @@ zinit ice depth"1" lucid
 zinit light jeffreytse/zsh-vi-mode
 
 # mcfly — zsh-vi-mode initializes at the first prompt, after this file runs.
-# Restore Ctrl-R once its keymaps are ready. Homebrew is not always on PATH in
-# non-login shells, so fall back to its Apple Silicon install location.
+# Restore Ctrl-R once its keymaps are ready. Neither mise's shims (added to PATH
+# further down) nor Homebrew are always on PATH here, so probe both directly;
+# the mise shim is what the Linux VPS has.
 export MCFLY_KEY_SCHEME=vim
 export MCFLY_DISABLE_MENU=TRUE
-mcfly_command="${commands[mcfly]:-/opt/homebrew/bin/mcfly}"
+mcfly_command="${commands[mcfly]}"
+for candidate in "$HOME/.local/share/mise/shims/mcfly" /opt/homebrew/bin/mcfly; do
+  [[ -z "$mcfly_command" && -x "$candidate" ]] && mcfly_command="$candidate"
+done
+unset candidate
 if [[ -x "$mcfly_command" ]]; then
   export MCFLY_PATH="$mcfly_command"
   eval "$("$MCFLY_PATH" init zsh)"
@@ -237,35 +247,41 @@ ensure_zcompiled ~/.zshrc
 # ----------------------------
 # configs for native deps
 # ----------------------------
-# Preferred editor for local and remote sessions
-if [[ -n $SSH_CONNECTION ]]; then
-  export EDITOR='vim'
-else
+# Preferred editor: nvim wherever it's installed (incl. the VPS over SSH),
+# plain vim only on hosts without it.
+if (( $+commands[nvim] )); then
   export EDITOR='nvim'
+else
+  export EDITOR='vim'
 fi
 
-# openssl
-BREW_PATH="/opt/homebrew"
-export PATH="$BREW_PATH/opt/cyrus-sasl@2.1.27/sbin:$PATH"
-export PATH="$BREW_PATH/opt/openssl@1.1/bin:$PATH"
-export LDFLAGS="-L/$BREW_PATH/opt/openssl@1.1/lib/ -L/$BREW_PATH/opt/cyrus-sasl/lib"
-export CPPFLAGS="-I/$BREW_PATH/opt/openssl@1.1/include -I/$BREW_PATH/opt/cyrus-sasl/include"
-export PKG_CONFIG_PATH="/$BREW_PATH/opt/cyrus-sasl/lib/pkgconfig"
+# homebrew-rooted toolchains (openssl/sasl, Android SDK, JDK/LLVM) live under
+# /opt/homebrew and $HOME/Library — macOS only. Gating these keeps the dirs out
+# of PATH on the Linux VPS, where they don't exist.
+if [[ "$OSTYPE" == darwin* ]]; then
+  # openssl
+  BREW_PATH="/opt/homebrew"
+  export PATH="$BREW_PATH/opt/cyrus-sasl@2.1.27/sbin:$PATH"
+  export PATH="$BREW_PATH/opt/openssl@1.1/bin:$PATH"
+  export LDFLAGS="-L/$BREW_PATH/opt/openssl@1.1/lib/ -L/$BREW_PATH/opt/cyrus-sasl/lib"
+  export CPPFLAGS="-I/$BREW_PATH/opt/openssl@1.1/include -I/$BREW_PATH/opt/cyrus-sasl/include"
+  export PKG_CONFIG_PATH="/$BREW_PATH/opt/cyrus-sasl/lib/pkgconfig"
+
+  # java
+  export ANDROID_HOME=$HOME/Library/Android/sdk
+  export ANDROID_SDK=$ANDROID_HOME
+  export ANDROID_NDK_HOME="$BREW_PATH/share/android-ndk"
+  export PATH=$PATH:$ANDROID_HOME/emulator
+  export PATH=$PATH:$ANDROID_HOME/tools
+  export PATH=$PATH:$ANDROID_HOME/tools/bin
+  export PATH=$PATH:$ANDROID_HOME/platform-tools
+  export PATH="$BREW_PATH/opt/openjdk@11/bin:$PATH"
+  export PATH="$BREW_PATH/opt/llvm/bin:$PATH"
+  export JAVA_HOME="$BREW_PATH/opt/openjdk@11"
+fi
 
 # rust
 export PATH="$HOME/.cargo/bin:$PATH"
-
-# java
-export ANDROID_HOME=$HOME/Library/Android/sdk
-export ANDROID_SDK=$ANDROID_HOME
-export ANDROID_NDK_HOME="$BREW_PATH/share/android-ndk"
-export PATH=$PATH:$ANDROID_HOME/emulator
-export PATH=$PATH:$ANDROID_HOME/tools
-export PATH=$PATH:$ANDROID_HOME/tools/bin
-export PATH=$PATH:$ANDROID_HOME/platform-tools
-export PATH="$BREW_PATH/opt/openjdk@11/bin:$PATH"
-export PATH="$BREW_PATH/opt/llvm/bin:$PATH"
-export JAVA_HOME="$BREW_PATH/opt/openjdk@11"
 
 # pip
 export PATH="$PATH:$HOME/.local/bin"
@@ -301,12 +317,15 @@ function gcloud {
 export PROTO_HOME="$HOME/.proto"
 export PATH="$PROTO_HOME/shims:$PROTO_HOME/bin:$PATH"
 
-# pnpm
-export PNPM_HOME="$HOME/Library/pnpm"
-case ":$PATH:" in
-  *":$PNPM_HOME/bin:"*) ;;
-  *) export PATH="$PNPM_HOME/bin:$PATH" ;;
-esac
+# pnpm — global package bin dir (OS-specific). CLI comes from mise; this is for
+# `pnpm add -g` shims (codex, turbo, …). Same layout as `pnpm setup`.
+if [[ "$OSTYPE" == darwin* ]]; then
+  export PNPM_HOME="$HOME/Library/pnpm"
+else
+  export PNPM_HOME="$HOME/.local/share/pnpm"
+fi
+path=(${path:#$PNPM_HOME}) # legacy chezmoi used $PNPM_HOME instead of .../bin
+path=("$PNPM_HOME/bin" $path)
 # pnpm end
 
 # windsurf
@@ -379,13 +398,18 @@ _eval_completion uvx    uvx --generate-shell-completion zsh
 
 # >>> lymo init >>>
 # Managed by `lymo setup`. Re-run `lymo shell install` or `lymo shell uninstall`.
-fpath=("/Users/jay/.zsh/completions" $fpath)
+# Hardcoded /Users/jay by the installer — gate so it doesn't pollute Linux fpath.
+if [[ "$OSTYPE" == darwin* ]]; then
+  fpath=("/Users/jay/.zsh/completions" $fpath)
+fi
 (( ! ${+functions[compdef]} )) && { autoload -Uz compinit && compinit; }
 # <<< lymo init <<<
 
-# Composio CLI
-export COMPOSIO_INSTALL_DIR="/Users/jay/.composio"
-export PATH="$COMPOSIO_INSTALL_DIR:$PATH"
+# Composio CLI — installer hardcodes /Users/jay; macOS only.
+if [[ "$OSTYPE" == darwin* ]]; then
+  export COMPOSIO_INSTALL_DIR="/Users/jay/.composio"
+  export PATH="$COMPOSIO_INSTALL_DIR:$PATH"
+fi
 
 # Entire CLI shell completion
 autoload -Uz compinit && compinit && source <(entire completion zsh)

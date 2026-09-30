@@ -122,7 +122,7 @@ function obsd() {
 # aliases
 # ----------------------------
 alias c=clear
-alias e="${EDITOR} ." # [E]dit
+alias e='${EDITOR} .' # [E]dit — single quotes: resolved at run time, since .zshrc sets EDITOR after sourcing this
 
 # chezmoi
 alias ch="chezmoi"

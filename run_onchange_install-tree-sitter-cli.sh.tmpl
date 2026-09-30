@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+{{- /*
+nvim-treesitter's `main` branch (pinned in dot_config/nvim/init.lua) compiles
+parsers by shelling out to `tree-sitter build`, a subcommand added in the
+tree-sitter CLI 0.25. Ubuntu/Debian VPS boxes ship 0.20.x at /usr/bin
+(only `build-wasm`), so nvim errors on every parser compile at startup.
+~/.local/bin is ahead of /usr/bin on PATH, so install a recent CLI there to
+shadow the system one. macOS gets a current CLI from Homebrew, so skip it.
+Bump TS_VERSION to re-run (run_onchange keys off this file's rendered content).
+*/ -}}
+{{- if eq .chezmoi.os "linux" }}
+set -euo pipefail
+
+TS_VERSION="v0.26.10"
+TARGET="$HOME/.local/bin/tree-sitter"
+
+# Already have a CLI new enough to know `build`? Nothing to do.
+if command -v tree-sitter >/dev/null 2>&1 && tree-sitter build --help >/dev/null 2>&1; then
+  exit 0
+fi
+
+case "$(uname -m)" in
+  x86_64|amd64) asset="tree-sitter-linux-x64.gz" ;;
+  aarch64|arm64) asset="tree-sitter-linux-arm64.gz" ;;
+  *) echo "unsupported arch $(uname -m); install tree-sitter CLI manually" >&2; exit 1 ;;
+esac
+
+mkdir -p "$HOME/.local/bin"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+curl -fsSL "https://github.com/tree-sitter/tree-sitter/releases/download/${TS_VERSION}/${asset}" -o "$tmp/ts.gz"
+gzip -df "$tmp/ts.gz"
+install -m 0755 "$tmp/ts" "$TARGET"
+echo "installed $("$TARGET" --version) to $TARGET"
+{{- end }}

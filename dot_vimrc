@@ -1,6 +1,12 @@
 set number
 
-set mouse=a " enable mouse mode 
+set mouse=a " enable mouse mode
+" Under tmux, $TERM=tmux-256color leaves ttymouse empty, so mouse=a alone does
+" nothing — wheel/drag are dead. SGR (1006) is the modern protocol tmux and all
+" our terminals speak; it fixes wheel-scroll + drag-select past column 223.
+if !has('nvim')
+  set ttymouse=sgr
+endif
 
 set clipboard=unnamed,autoselect
 
