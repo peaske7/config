@@ -5,7 +5,7 @@
 # One account = one CLAUDE_CONFIG_DIR. That directory holds the whole of Claude
 # Code's state — credentials, .claude.json, MCP servers, projects, history — so
 # pointing it elsewhere gives a second, fully isolated account on this machine.
-# nota/* work bills to the Helpfeel team plan; everything else stays personal.
+# nota/* and notainc/* work use the Helpfeel team profile; everything else stays personal.
 #
 # This lives in a real script, not only in the ~/.aliasrc `claude` function, so
 # that non-interactive launchers route correctly too: tmux `split-window` and
@@ -19,14 +19,14 @@ helpfeel="$HOME/.claude-helpfeel"
 
 dir="$personal"
 case "$PWD/" in
-  "$HOME/Developer/github.com/nota/"*)
+  "$HOME/Developer/github.com/nota/"*|"$HOME/Developer/github.com/notainc/"*)
     dir="$helpfeel"
     ;;
   *)
-    # A nota repo cloned outside the usual tree, or a worktree parked elsewhere.
+    # A work repo cloned outside the usual tree, or a worktree parked elsewhere.
     remote="$(git config --get remote.origin.url 2>/dev/null)"
     case "$remote" in
-      *[:/]nota/*) dir="$helpfeel" ;;
+      *[:/]nota/*|*[:/]notainc/*) dir="$helpfeel" ;;
     esac
     ;;
 esac

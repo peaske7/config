@@ -1,9 +1,20 @@
 #!/bin/sh
-# Inject only the statusLine key; leave permissions, hooks, etc. untouched.
+# Preserve existing settings while managing the status line and personal account check.
 statusline='{"type":"command","command":"~/.claude/statusline-command.sh"}'
+profile_guard='{"hooks":[{"type":"command","command":"python3 \"$HOME/.claude/hooks/personal-profile-check.py\" || exit 2","timeout":10}]}'
+pooler_guard='{"matcher":"Bash","hooks":[{"type":"command","command":"python3 \"$HOME/.claude/hooks/block-pooler-session-set.py\"","timeout":5}]}'
 content=$(cat)
 if [ -z "$content" ]; then
-  jq -n --argjson statusLine "$statusline" '{statusLine: $statusLine}'
-else
-  printf '%s' "$content" | jq --argjson statusLine "$statusline" '.statusLine = $statusLine'
+  content='{}'
 fi
+printf '%s' "$content" | jq --argjson statusLine "$statusline" --argjson profileGuard "$profile_guard" --argjson poolerGuard "$pooler_guard" '
+  .statusLine = $statusLine |
+  if any(.hooks.UserPromptSubmit[]?.hooks[]?; .command == $profileGuard.hooks[0].command)
+  then .
+  else .hooks.UserPromptSubmit += [$profileGuard]
+  end |
+  if any(.hooks.PreToolUse[]?.hooks[]?; .command == $poolerGuard.hooks[0].command)
+  then .
+  else .hooks.PreToolUse += [$poolerGuard]
+  end
+'

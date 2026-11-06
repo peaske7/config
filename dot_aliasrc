@@ -280,7 +280,7 @@ npm() {
 # Claude Code keeps its entire state under $CLAUDE_CONFIG_DIR — credentials,
 # .claude.json, MCP servers, history, projects. Pointing it somewhere else is
 # a second, fully isolated account on the same machine.
-# nota/* work bills to the Helpfeel team plan; everything else stays personal.
+# nota/* and notainc/* work use the Helpfeel team profile; everything else stays personal.
 # ~/.claude-helpfeel symlinks CLAUDE.md/skills/agents/hooks/plugins back to
 # ~/.claude, so only credentials, settings and history are really separate.
 # The routing itself lives in ~/.local/bin/claude-auto so that tmux and workmux

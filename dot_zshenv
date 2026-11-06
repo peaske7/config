@@ -7,3 +7,10 @@
 # Turbo reads TURBO_CONCURRENCY (default 10 tasks; CLI --concurrency wins).
 export VITEST_MAX_WORKERS=3
 export TURBO_CONCURRENCY=3
+
+# Default Claude Code profile for anything that starts the claude binary
+# directly (IDE extensions, Orca/workmux panes, scripts) instead of going
+# through claude-auto. Unset reads ~/.claude.json, a different profile, and
+# personal-profile-check.py blocks it. claude-auto still overrides this for
+# nota/notainc repos.
+export CLAUDE_CONFIG_DIR="$HOME/.claude"

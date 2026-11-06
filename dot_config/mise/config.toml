@@ -43,8 +43,8 @@ k6 = "latest"
 lazydocker = "latest"
 lazygit = "latest"
 lsd = "latest"
-# not in mise's registry; github backend gives mac + linux the same binary
-"github:cantino/mcfly" = "latest"
+# mcfly does not publish macos-arm64 GitHub assets; skip mise on macOS.
+"github:cantino/mcfly" = { version = "latest", os = ["linux"] }
 mkcert = "latest"
 mutagen = "latest"
 node = "lts"

@@ -4,7 +4,7 @@ agent: claude
 mode: session
 
 # shadow the built-in claude to always skip permissions in worktrees.
-# claude-auto (~/.local/bin) picks the account by repo — nota/* worktrees get
+# claude-auto (~/.local/bin) picks the account by repo — nota/* and notainc/* get
 # the Helpfeel team plan — since worktree panes never source ~/.aliasrc.
 agents:
   claude: "claude-auto --dangerously-skip-permissions"

@@ -262,9 +262,11 @@ if [[ "$OSTYPE" == darwin* ]]; then
   # openssl
   BREW_PATH="/opt/homebrew"
   export PATH="$BREW_PATH/opt/cyrus-sasl@2.1.27/sbin:$PATH"
-  export PATH="$BREW_PATH/opt/openssl@1.1/bin:$PATH"
-  export LDFLAGS="-L/$BREW_PATH/opt/openssl@1.1/lib/ -L/$BREW_PATH/opt/cyrus-sasl/lib"
-  export CPPFLAGS="-I/$BREW_PATH/opt/openssl@1.1/include -I/$BREW_PATH/opt/cyrus-sasl/include"
+  export PATH="$BREW_PATH/opt/openssl@3/bin:$PATH"
+  # libpq is keg-only; psql (lymo packages/db gen) lives here
+  export PATH="$BREW_PATH/opt/libpq/bin:$PATH"
+  export LDFLAGS="-L/$BREW_PATH/opt/openssl@3/lib/ -L/$BREW_PATH/opt/cyrus-sasl/lib"
+  export CPPFLAGS="-I/$BREW_PATH/opt/openssl@3/include -I/$BREW_PATH/opt/cyrus-sasl/include"
   export PKG_CONFIG_PATH="/$BREW_PATH/opt/cyrus-sasl/lib/pkgconfig"
 
   # java
