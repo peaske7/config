@@ -142,12 +142,12 @@ alias mto='mutagen-switch switch'  # [M]utagen point [TO] directory
 alias mrs='mutagen-switch restore' # [M]utagen [R]e[S]tore
 alias mst='mutagen-switch status'  # [M]utagen [ST]atus
 
-# nota/* repos are mirrored to indigo and built there — node_modules and the
-# Docker images only exist VPS-side. Redirect make so a reflex `make run` in one
-# of those checkouts doesn't quietly build against a toolchain this Mac lacks.
-# `command make` bypasses this; host-only targets live in .dev/remote-make.conf.
+# nota/* repos build locally on OrbStack by default. Set USE_VPS=1 to send
+# `make` in those checkouts to indigo via rmake instead (mutagen-synced; host-only
+# targets live in .dev/remote-make.conf). `command make` always runs locally.
 make() {
-  if [[ "$PWD/" == "$HOME"/Developer/github.com/nota/*/ || "$PWD/" == "$HOME"/Developer/github.com/nota/*/*  ]] \
+  if [[ -n "$USE_VPS" ]] \
+    && [[ "$PWD/" == "$HOME"/Developer/github.com/nota/*/ || "$PWD/" == "$HOME"/Developer/github.com/nota/*/*  ]] \
     && (( $+commands[rmake] )); then
     rmake "$@"
   else

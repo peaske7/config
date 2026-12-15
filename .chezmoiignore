@@ -21,6 +21,7 @@ Documents/PowerShell/**
 
 {{/* Repo docs/notes — not dotfiles; keep them out of $HOME. */}}
 README.md
+renovate.json
 plans
 plans/**
 home-rgignore
