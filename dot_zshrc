@@ -351,16 +351,6 @@ command -v workmux >/dev/null 2>&1 && eval "$(workmux completions zsh)"
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
-# uv — cached completions (saves ~150ms)
-_uv_comp_cache="$HOME/.cache/zsh/uv_completion.zsh"
-_uvx_comp_cache="$HOME/.cache/zsh/uvx_completion.zsh"
-if [[ ! -d "$HOME/.cache/zsh" ]]; then command mkdir -p "$HOME/.cache/zsh"; fi
-if [[ ! -f "$_uv_comp_cache" ]]; then uv generate-shell-completion zsh >"$_uv_comp_cache"; fi
-if [[ ! -f "$_uvx_comp_cache" ]]; then uvx --generate-shell-completion zsh >"$_uvx_comp_cache"; fi
-source "$_uv_comp_cache"
-source "$_uvx_comp_cache"
-unset _uv_comp_cache _uvx_comp_cache
-
 # use orbstack (macOS only); non-darwin unset is handled at the top of zshrc
 if [[ "$OSTYPE" == darwin* ]]; then
   export DOCKER_HOST="unix://$HOME/.orbstack/run/docker.sock"
@@ -394,10 +384,6 @@ _eval_completion() {
   eval "$("$@" 2>/dev/null | sed '/^#compdef/d')"
 }
 
-_eval_completion marimo env _MARIMO_COMPLETE=zsh_source marimo
-_eval_completion uv     uv generate-shell-completion zsh
-_eval_completion uvx    uvx --generate-shell-completion zsh
-
 # >>> lymo init >>>
 # Managed by `lymo setup`. Re-run `lymo shell install` or `lymo shell uninstall`.
 # Hardcoded /Users/jay by the installer — gate so it doesn't pollute Linux fpath.
@@ -407,13 +393,16 @@ fi
 (( ! ${+functions[compdef]} )) && { autoload -Uz compinit && compinit; }
 # <<< lymo init <<<
 
+# After compinit above, so the scripts' `compdef` calls exist.
+_eval_completion marimo env _MARIMO_COMPLETE=zsh_source marimo
+_eval_completion uv     uv generate-shell-completion zsh
+_eval_completion uvx    uvx --generate-shell-completion zsh
+_eval_completion entire entire completion zsh
+
 # Composio CLI — installer hardcodes /Users/jay; macOS only.
 if [[ "$OSTYPE" == darwin* ]]; then
   export COMPOSIO_INSTALL_DIR="/Users/jay/.composio"
   export PATH="$COMPOSIO_INSTALL_DIR:$PATH"
 fi
-
-# Entire CLI shell completion
-autoload -Uz compinit && compinit && source <(entire completion zsh)
 
 # zprof
