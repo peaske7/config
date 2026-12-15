@@ -1,7 +1,18 @@
 # XDG global git config, read alongside ~/.gitconfig (which stays unmanaged
-# so `gh auth setup-git` and per-machine identity can write there).
+# so per-machine identity and signing can live there).
 
 [ghq]
 	# claude-auto / codex-auto / the make wrapper route work accounts by
 	# ~/Developer/github.com/{nota,notainc}/*, so ghq must clone under here.
 	root = ~/Developer
+
+# GitHub credentials via gh. git runs helpers from inside the repo, where the
+# mise shim aborts on an untrusted mise.toml (e.g. a fresh clone), so run it
+# from $HOME. Don't rerun `gh auth setup-git`: it writes the bare-shim helper
+# to ~/.gitconfig, which is read after this file and resets this one.
+[credential "https://github.com"]
+	helper =
+	helper = !cd \"$HOME\" && \"$HOME/.local/share/mise/shims/gh\" auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !cd \"$HOME\" && \"$HOME/.local/share/mise/shims/gh\" auth git-credential
