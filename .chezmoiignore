@@ -18,3 +18,9 @@ Library/**
 Documents/PowerShell
 Documents/PowerShell/**
 {{- end -}}
+
+{{/* Repo docs/notes — not dotfiles; keep them out of $HOME. */}}
+README.md
+plans
+plans/**
+home-rgignore
