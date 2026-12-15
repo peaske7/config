@@ -1,0 +1,7 @@
+# XDG global git config, read alongside ~/.gitconfig (which stays unmanaged
+# so `gh auth setup-git` and per-machine identity can write there).
+
+[ghq]
+	# claude-auto / codex-auto / the make wrapper route work accounts by
+	# ~/Developer/github.com/{nota,notainc}/*, so ghq must clone under here.
+	root = ~/Developer

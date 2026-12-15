@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+#
+# Launch Codex against the right account for the current directory.
+#
+# Codex keeps its whole state — auth.json, sessions, history, logs — under
+# CODEX_HOME (default ~/.codex), so pointing it elsewhere gives a second,
+# fully isolated account on this machine. Same routing as claude-auto:
+# nota/* and notainc/* work use the Helpfeel profile; everything else stays personal.
+# ~/.codex-helpfeel symlinks AGENTS.md/skills/config.toml back to ~/.codex,
+# so only credentials, sessions and history are really separate.
+#
+# Lives in a real script (not only the ~/.aliasrc `codex` function) so tmux and
+# workmux panes, which never source ~/.zshrc, route the same way.
+
+set -uo pipefail
+
+personal="$HOME/.codex"
+helpfeel="$HOME/.codex-helpfeel"
+
+dir="$personal"
+case "$PWD/" in
+  "$HOME/Developer/github.com/nota/"*|"$HOME/Developer/github.com/notainc/"*)
+    dir="$helpfeel"
+    ;;
+  *)
+    # A work repo cloned outside the usual tree, or a worktree parked elsewhere.
+    remote="$(git config --get remote.origin.url 2>/dev/null)"
+    case "$remote" in
+      *[:/]nota/*|*[:/]notainc/*) dir="$helpfeel" ;;
+    esac
+    ;;
+esac
+
+export CODEX_HOME="$dir"
+exec codex "$@"

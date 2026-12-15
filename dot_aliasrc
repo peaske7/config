@@ -289,6 +289,12 @@ claude() {
   "$HOME/.local/bin/claude-auto" "$@"
 }
 
+# codex: same split via CODEX_HOME (~/.codex vs ~/.codex-helpfeel).
+# Routing lives in ~/.local/bin/codex-auto for the same tmux/workmux reason.
+codex() {
+  "$HOME/.local/bin/codex-auto" "$@"
+}
+
 # ----------------------------
 # machine-local additions (untracked by chezmoi)
 # ----------------------------
