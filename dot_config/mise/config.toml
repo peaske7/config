@@ -1,4 +1,7 @@
 [settings]
+# Linear's local coding worker clones repos here; without this every mise shim
+# (node, pnpm, hk hooks) aborts in its checkouts on an untrusted mise.toml.
+trusted_config_paths = ["~/.linear/local-coding-worker/repositories"]
 
 [settings.ruby]
 compile = false
@@ -14,6 +17,7 @@ use_git_credentials = true
 act = "0.2.99"
 actionlint = "1.7.12"
 ast-grep = "0.51.4"
+aws-cli = "2.43.7"
 bat = "0.27.0"
 bazelisk = "1.31.0"
 bottom = "0.15.0"
