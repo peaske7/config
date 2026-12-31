@@ -1,6 +1,6 @@
 ---
 name: lymo
-description: Use the Lymo CLI to read sales call data: list calls, fetch summaries, search transcripts, inspect checklists and sales events. Trigger when the user asks about a sales call, a deal, a rep's performance, an objection, or anything in their Lymo workspace.
+description: "Use the Lymo CLI to read sales call data: list calls, fetch summaries, search transcripts, inspect checklists and sales events. Trigger when the user asks about a sales call, a deal, a rep's performance, an objection, or anything in their Lymo workspace."
 ---
 # Lymo CLI
 
